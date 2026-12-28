@@ -1,0 +1,8 @@
+.git
+*.psd
+**/venv
+**/my_env
+**/db.sqlite3
+**/config.ini
+**/collected_static
+**/nohup.out

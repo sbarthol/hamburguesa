@@ -14,13 +14,16 @@ from channels.auth import AuthMiddlewareStack
 from channels.routing import ProtocolTypeRouter, URLRouter
 from channels.security.websocket import AllowedHostsOriginValidator
 
-import burger.routing
-
 os.environ.setdefault("DJANGO_SETTINGS_MODULE", "webapps.settings")
+
+# Django must be set up before importing anything that uses models.
+django_asgi_app = get_asgi_application()
+
+import burger.routing  # noqa: E402
 
 application = ProtocolTypeRouter(
     {
-        "http": get_asgi_application(),
+        "http": django_asgi_app,
         "websocket": AllowedHostsOriginValidator(
             AuthMiddlewareStack(URLRouter(burger.routing.websocket_urlpatterns))
         ),

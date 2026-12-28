@@ -10,6 +10,7 @@ For the full list of settings and their values, see
 https://docs.djangoproject.com/en/4.1/ref/settings/
 """
 
+import os
 from pathlib import Path
 from configparser import RawConfigParser
 
@@ -23,13 +24,17 @@ BASE_DIR = Path(__file__).resolve().parent.parent
 # SECURITY WARNING: keep the secret key used in production secret!
 CONFIG = RawConfigParser()
 CONFIG.read(BASE_DIR / "config.ini")
-SECRET_KEY = CONFIG.get("Django", "secret")
+SECRET_KEY = os.environ.get("DJANGO_SECRET_KEY") or CONFIG.get("Django", "secret")
 
 # SECURITY WARNING: don't run with debug turned on in production!
 DEBUG = False
 
-ALLOWED_HOSTS = ["localhost", "hamburguesa.sbarthol.me"]
-CSRF_TRUSTED_ORIGINS = ["https://hamburguesa.sbarthol.me"]
+# EXTRA_HOST lets us test on the generated run.app address before DNS changes.
+EXTRA_HOSTS = [h for h in os.environ.get("EXTRA_HOST", "").split(",") if h]
+ALLOWED_HOSTS = ["localhost", "hamburguesa.sbarthol.me"] + EXTRA_HOSTS
+CSRF_TRUSTED_ORIGINS = ["https://hamburguesa.sbarthol.me"] + [
+    f"https://{h}" for h in EXTRA_HOSTS
+]
 
 
 # Application definition
@@ -47,6 +52,7 @@ INSTALLED_APPS = [
 
 MIDDLEWARE = [
     "django.middleware.security.SecurityMiddleware",
+    "whitenoise.middleware.WhiteNoiseMiddleware",
     "django.contrib.sessions.middleware.SessionMiddleware",
     "django.middleware.common.CommonMiddleware",
     "django.middleware.csrf.CsrfViewMiddleware",
@@ -82,7 +88,7 @@ WSGI_APPLICATION = "webapps.wsgi.application"
 DATABASES = {
     "default": {
         "ENGINE": "django.db.backends.sqlite3",
-        "NAME": BASE_DIR / "db.sqlite3",
+        "NAME": os.environ.get("DB_PATH", BASE_DIR / "db.sqlite3"),
     }
 }
 
@@ -133,9 +139,8 @@ DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 ASGI_APPLICATION = "webapps.asgi.application"
 CHANNEL_LAYERS = {
     "default": {
-        "BACKEND": "channels_redis.core.RedisChannelLayer",
-        "CONFIG": {
-            "hosts": [("127.0.0.1", 6379)],
-        },
+        # Game state already lives in process memory (see burger/ws.py), so the
+        # app must run as a single instance and does not need Redis.
+        "BACKEND": "channels.layers.InMemoryChannelLayer",
     },
 }
